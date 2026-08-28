@@ -17,15 +17,19 @@
 사전 요구: Docker + Docker Compose v2
 
 ```bash
-# 1. 환경변수 준비 (비밀번호와 SITEURL 반드시 수정)
-cp .env.example .env
+# 1. 데이터 폴더 초기화 + .env 생성 (최초 1회, root 권한 필요)
+sudo sh setup.sh
 
-# 2. 실행
+# 2. .env에서 비밀번호와 SITEURL 반드시 수정
+
+# 3. 실행
 docker compose up -d
 
-# 3. 브라우저에서 접속
+# 4. 브라우저에서 접속
 #    http://<서버주소>:8065
 ```
+
+**사내 NAS(시놀로지/QNAP)에 배포한다면 [docs/NAS-DEPLOY.md](docs/NAS-DEPLOY.md)를 따라가세요** — 리버스 프록시(WebSocket 헤더), Hyper Backup, 업그레이드까지 정리되어 있습니다.
 
 **첫 접속에서 만드는 계정이 시스템 관리자**가 됩니다. 가입 후 좌측 상단 메뉴 → **시스템 콘솔**에서 전체 설정을 관리할 수 있습니다.
 
@@ -53,16 +57,17 @@ nginx를 쓴다면 WebSocket 업그레이드 헤더(`Upgrade`, `Connection`)를 
 
 ### 백업
 
+모든 데이터는 `./volumes/` 아래 바인드 마운트로 저장되므로 폴더째 백업하면 됩니다. 단, 실행 중에는 DB 파일 복사가 깨질 수 있으니 DB는 덤프로 백업하세요:
+
 ```bash
 # DB 백업
 docker exec mattermost-postgres pg_dump -U mmuser mattermost | gzip > backup-$(date +%F).sql.gz
 
-# 업로드 파일 백업 (mattermost-data 볼륨)
-docker run --rm -v msnlipaco_mattermost-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/files-$(date +%F).tar.gz -C /data .
+# 업로드 파일 백업
+tar czf files-$(date +%F).tar.gz -C volumes/app data
 ```
 
-cron으로 매일 실행하고 백업 파일은 다른 서버/스토리지로 복사해 두는 것을 권장합니다.
+cron으로 매일 실행하고 백업 파일은 다른 서버/스토리지로 복사해 두는 것을 권장합니다. NAS라면 Hyper Backup 연동 방법이 [docs/NAS-DEPLOY.md](docs/NAS-DEPLOY.md)에 있습니다.
 
 ### 업그레이드
 
@@ -84,5 +89,7 @@ docker compose pull && docker compose up -d
 
 | 파일 | 설명 |
 |---|---|
-| `docker-compose.yml` | Mattermost + PostgreSQL 16 실행 정의 |
-| `.env.example` | 환경변수 템플릿 (`.env`로 복사해서 사용) |
+| `docker-compose.yml` | Mattermost + PostgreSQL 16 실행 정의 (데이터는 `./volumes/` 바인드 마운트) |
+| `setup.sh` | 최초 1회 실행 — 데이터 폴더 생성, 권한 설정, `.env` 생성 |
+| `.env.example` | 환경변수 템플릿 |
+| `docs/NAS-DEPLOY.md` | 시놀로지/QNAP NAS 배포 가이드 |
